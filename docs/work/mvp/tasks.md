@@ -179,3 +179,13 @@ Accepted 2026-11-15. Detail and review: `docs/records/completed-work/mvp-m1.md`.
 - **Code:** `scripts/`, `src/server/repo/users.ts`
 - **Description:** Today a forgotten password cannot be recovered: the hash cannot be reversed, and `scripts/create-user.ts` refuses an account that exists. A reset script, run in the builder's own Terminal, would set a new password hash on the existing `PROFILE` and clear `failedLogins` and `lockedUntil`.
 - **Notes:** Raised in T-006's sitting. Not needed for the MVP.
+
+### T-024: Let the agent read the app's CloudWatch logs
+
+- **Type:** chore
+- **Status:** backlog (builder, 2026-12-17: "in a couple of days"; the builder does the console steps)
+- **Requirement:** builder, 2026-12-17: errors outside a receipt read (login, upload, a crash) must be traceable without the builder copying logs by hand
+- **Knowledge:** `docs/knowledge/architecture.md#environments` (the IAM user's only permission is the inline policy `receipt-pro-data`), `docs/knowledge/architecture.md#tracing`
+- **Code:** none; IAM in the console
+- **Description:** On 2026-12-16 `logs:FilterLogEvents` on `/aws/lambda/receipt-pro` was denied to the IAM user `receipt-pro`, so an agent cannot read the function's error logs. Add a second inline policy to that user, read only, on that one log group: `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:DescribeLogStreams` on `arn:aws:logs:ap-southeast-2:*:log-group:/aws/lambda/receipt-pro:*`. Receipt reads do not need it: their traces are in S3, which the user already reads.
+- **Notes:** Walk the builder through it one console step per message. Afterwards, record the policy in the architecture's Environments section and check it with `env -u AWS_PROFILE aws logs filter-log-events --log-group-name /aws/lambda/receipt-pro --limit 1 --profile receipt-pro --region ap-southeast-2`.
