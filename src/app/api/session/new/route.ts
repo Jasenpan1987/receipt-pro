@@ -5,6 +5,7 @@ import { requireUser } from "src/server/identity";
 import { deleteSessionPhotos } from "src/server/photos";
 import { deleteSessionItems, startNewSession } from "src/server/repo/sessions";
 import { getStore } from "src/server/repo/store";
+import { deleteOldTraces } from "src/server/trace";
 import type { NewSessionResponse } from "src/shared/api-types";
 
 /**
@@ -37,6 +38,12 @@ export async function POST(): Promise<Response> {
           error
         );
       }
+    }
+    // T-023: traces outlive the session for 7 days; this is one of the two places that prune them.
+    try {
+      await deleteOldTraces(getAws().s3, getAwsConfig().bucketName, userId);
+    } catch (error) {
+      console.error("[receipt-pro] Deleting old traces failed:", error);
     }
     return Response.json({ sessionId: session.sessionId, cleaned } satisfies NewSessionResponse);
   } catch (error) {

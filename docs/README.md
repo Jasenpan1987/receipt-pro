@@ -24,16 +24,18 @@ skill creates it.
 
 ## Operations
 
-| Question                                                   | Read             |
-| ---------------------------------------------------------- | ---------------- |
-| How do I deploy, roll back, or run a repeatable procedure? | `docs/runbooks/` |
+| Question                                                   | Read                               |
+| ---------------------------------------------------------- | ---------------------------------- |
+| How do I deploy, roll back, or run a repeatable procedure? | `docs/runbooks/`                   |
+| Why did one receipt come out wrong?                        | `docs/runbooks/trace-a-receipt.md` |
 
 ## Historical Evidence (not current truth)
 
-| Question                                                 | Read                                                               |
-| -------------------------------------------------------- | ------------------------------------------------------------------ |
-| Why was a significant decision made?                     | `docs/records/decisions/README.md`                                 |
-| What was said in a meeting or found in an investigation? | `docs/records/meetings/`, `docs/records/investigations/`           |
-| Could Jev be the checker?                                | `docs/records/investigations/2026-11-15_jev-as-receipt-checker.md` |
-| What shipped in an earlier milestone?                    | `docs/records/completed-work/`                                     |
-| Raw material as received                                 | `docs/sources/` (`inbox/` is the unprocessed queue)                |
+| Question                                                 | Read                                                                   |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Why was a significant decision made?                     | `docs/records/decisions/README.md`                                     |
+| What was said in a meeting or found in an investigation? | `docs/records/meetings/`, `docs/records/investigations/`               |
+| Could Jev be the checker?                                | `docs/records/investigations/2026-11-15_jev-as-receipt-checker.md`     |
+| Why did an unrelated item come out as 美心月饼?          | `docs/records/investigations/2026-12-16_mooncake-on-unrelated-item.md` |
+| What shipped in an earlier milestone?                    | `docs/records/completed-work/`                                         |
+| Raw material as received                                 | `docs/sources/` (`inbox/` is the unprocessed queue)                    |

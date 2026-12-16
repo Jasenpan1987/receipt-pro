@@ -89,6 +89,7 @@ receipt.
 
 - A session is a server-side batch of receipts, shared by all of the user's devices.
 - Receipts stay until the user taps **New session** and confirms. That clears them, photos included, on every device.
+- Each read also leaves a trace for troubleshooting: a copy of the photo, the AI's reply, and the steps in between. It is kept 7 days, a new session does not clear it, and it is never shown in the app (builder, 2026-12-16; `docs/knowledge/architecture.md#tracing`).
 - There is no fixed limit. Only if the system cannot cope with a session's size does it ask the user to start a new one. Today the page suggests it from 100 receipts, a provisional number until G-003 is measured.
 - Output text cannot be edited inside the app.
 

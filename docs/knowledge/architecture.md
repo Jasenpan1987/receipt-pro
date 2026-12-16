@@ -2,7 +2,7 @@
 
 > **Purpose:** How receipt-pro is built: components, data model, request flows, and the rules that keep it deployable to Lambda.
 > **Status:** Current
-> **Verified against:** Code at `c58c302` (M1 boundary review), 2026-11-15; builder decisions and DeepSeek docs, 2026-11-15; Deployment section against `deploy/` (T-014), 2026-11-17
+> **Verified against:** Code at `c58c302` (M1 boundary review), 2026-11-15; builder decisions and DeepSeek docs, 2026-11-15; Deployment section against `deploy/` (T-014), 2026-11-17; Tracing against `src/server/trace.ts` (T-023), 2026-12-16
 > **Primary code:** `src/app/`, `src/server/`
 
 ## Summary
@@ -75,7 +75,7 @@ short-lived presigned GET URLs; the bucket is never public.
 
 1. The phone compresses the photo in the browser to JPEG, longest side at most 2048 px, and makes a 400 px copy for the list from the same decode. This also turns iPhone HEIC into JPEG.
 2. `POST /api/receipts` (multipart, JPEG only, at most 4 MB: `MAX_PHOTO_BYTES` in `src/server/upload-form.ts`) stores the photo in S3, then creates the receipt with `status: processing` and bumps the session `version` in one transaction, and returns at once. The phone chooses `receiptId` and `createdAt`; a retry with the same pair returns the stored receipt, so a lost response never makes a duplicate. Several photos upload one after another, not in parallel.
-3. The phone then calls `POST /api/receipts/<receiptId>/process`. The server reads settings, calls DeepSeek, writes `text` and `status`, and bumps `version`.
+3. The phone then calls `POST /api/receipts/<receiptId>/process`. The server reads settings, calls DeepSeek, writes `text` and `status`, and bumps `version`. Before it answers, it writes the run's trace ([Tracing](#tracing)).
 4. The phone does not depend on the response to step 3. Every device, the phone included, learns the result by polling. If step 3's HTTP connection drops, the server still finishes, and the 2-minute rule catches a run that died.
 
 Two steps rather than one keep step 2 fast and keep a slow AI call from timing out the upload.
@@ -118,6 +118,20 @@ the page suggests a new session.
 explanation, and saves nothing. The page holds the dialog's conversation and sends it whole each turn (at most 12 turns); the server keeps nothing between requests. Which saved rule a proposal replaces is decided in code: a word by its normalised source, a template by the saved one. `POST /api/rules/apply` saves a confirmed proposal with a
 conditional write on settings `version`. `GET /api/rules` and `DELETE /api/rules/<id>` back the
 rules page.
+
+## Tracing
+
+Every processing run leaves a trace, so a strange result can be followed back step by step
+after the receipt itself is gone (T-023, builder, 2026-12-16). How to find and replay one:
+`docs/runbooks/trace-a-receipt.md`.
+
+- **Where:** the photo bucket, outside the session prefix: `traces/<userId>/<UTC day>/<HHMMSS>_<receiptId>_a<run>.json`, and the photo copy `traces/<userId>/<UTC day>/<receiptId>.jpg`. `<run>` is the receipt's `attempts` value: 1 for the first read, 2 after one Regenerate.
+- **What:** the settings and the whole system prompt as sent; every DeepSeek call with its reply word for word, the answering model, its `system_fingerprint` (it changes when DeepSeek moves the `deepseek-flash` alias, as on 2026-12-14), tokens, finish reason, and time; what the parser kept; the text before and after the date rewrite; the outcome, and whether it was saved. The photo's size and SHA-256 tie the trace to the exact bytes.
+- **How long:** 7 days (`TRACE_DAYS` in `src/server/trace.ts`, builder's choice). A new session leaves traces alone. Every processing run and every new session delete the user's trace objects older than 7 days.
+- **Never in the way:** writing or pruning a trace never fails a receipt; errors are logged. The trace is written before the response, because Lambda may freeze the function once the response is sent.
+- **CloudWatch:** one line per run, `Receipt <id> run <n>: <status> in <ms> ms, <calls> DeepSeek call(s), model <id> <fingerprint>, trace <key>`. No receipt content, because the log group keeps 14 days.
+- **Permissions:** none added. The app role, its boundary, and the IAM user `receipt-pro` already allow get, put, delete, and list on the whole bucket.
+- **Not traced:** what the model saw before it wrote the line. Reading and conversion happen in one call; to tell them apart, rerun the traced photo through a verbatim transcription (the runbook).
 
 ## Deployment
 

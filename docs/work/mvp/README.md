@@ -3,7 +3,7 @@
 > **Status:** in progress; M1 accepted 2026-11-15
 > **Goal:** The capture-to-copy loop: phone photo in, one line of plain text out, copied on the computer into Word.
 > **Current milestone:** M3, login and cloud (`docs/work/mvp/milestones.md#m3-login-and-cloud`); M2's verification T-011 is in backlog
-> **Current task:** T-015, M3 verification in the cloud (unblocked by T-014). Done: T-001 to T-010, T-012 to T-014, T-017 to T-022
+> **Current task:** T-015, M3 verification in the cloud (unblocked by T-014). Done: T-001 to T-010, T-012 to T-014, T-017 to T-023
 
 ## Read First
 

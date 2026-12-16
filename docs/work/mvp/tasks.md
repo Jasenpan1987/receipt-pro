@@ -159,6 +159,15 @@ Accepted 2026-11-15. Detail and review: `docs/records/completed-work/mvp-m1.md`.
 - **Completion:** Builder, 2026-11-16: 美心月饼 and 月饼 are different things. Fixed rule 4 in `src/server/ai/system-prompt.ts` now writes the printed brand plus a short Chinese name; the common Chinese brand name if there is one, otherwise as printed; a Chinese brand joined to the name, an English one followed by a space; nothing guessed; no store's own brand. Measured with `PROBE_THINKING=off pnpm exec tsx --env-file=.env.local scripts/probe-deepseek.ts probe-photos/*.HEIC` on the six real photos, two runs: brands appear for most printed ones (Swisse, 李施德林, 鸿运, 利口福, 南翔, 螺霸王, Indomie), spacing consistent. A first draft listed example brands and one was copied onto a receipt (東鵬特飲 → 维他奶); examples are now tied to printed text. Remaining reading noise, as in G-004: 韩龙/韩式 and 粮全其美/轻食 vary run to run, 東鵬 is missed, 柳全 once read as 柳州. Three new prompt tests.
 - **Code:** `src/server/ai/system-prompt.ts`, `src/server/ai/__tests__/system-prompt.test.ts`
 
+### T-023: Keep a trace of every receipt read for 7 days
+
+- **Type:** feature
+- **Status:** done (2026-12-16)
+- **Requirement:** `docs/knowledge/business.md#sessions`; builder, 2026-12-16: an unrelated item came out as 美心月饼, and nothing was left to find out why
+- **Knowledge:** `docs/knowledge/architecture.md#tracing`, `docs/runbooks/trace-a-receipt.md`, `docs/records/investigations/2026-12-16_mooncake-on-unrelated-item.md`
+- **Completion:** Every processing run writes `traces/<userId>/<UTC day>/<time>_<receiptId>_a<run>.json` and a copy of the photo to the photo bucket: the settings, the whole system prompt, each DeepSeek call with its reply word for word, the model and its `system_fingerprint`, tokens and times, the parsed text, the date rewrite, and the saved outcome. A new session leaves traces alone; objects older than 7 days (builder's choice) are deleted on every run and every new session. A trace never fails a receipt. CloudWatch gets one line per run naming the trace, with no receipt content. No permission change: the app role and its boundary already allow the whole bucket. Checked live on 2026-12-16 with `.omt/` script `trace-check.ts`: a real read wrote both objects, they read back complete (fingerprint `73542ed2c8053d571c85d712aa4ac397`), the 7-day prune kept them, and the check deleted them. 10 new unit tests.
+- **Code:** `src/server/trace.ts`, `src/server/ai/read-receipt.ts`, `src/app/api/receipts/[id]/process/route.ts`, `src/app/api/session/new/route.ts`, `src/server/__tests__/trace.test.ts`, `src/server/ai/__tests__/read-receipt.test.ts`
+
 ## Later (not in a milestone)
 
 ### T-016: Reset a forgotten password

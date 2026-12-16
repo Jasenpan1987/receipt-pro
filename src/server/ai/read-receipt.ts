@@ -23,6 +23,42 @@ export class ReadFailedError extends Error {
   override name = "ReadFailedError";
 }
 
+/**
+ * One call to DeepSeek, as kept in the receipt's trace (T-023): what came back, word for word,
+ * and which model version answered. `reply` is absent when the call itself failed.
+ */
+export type ReadTry = {
+  try: number;
+  startedAt: string;
+  ms: number;
+  /** The model that answered, as DeepSeek reports it. */
+  modelId?: string;
+  /** DeepSeek's `system_fingerprint`: changes when the model behind `deepseek-flash` changes. */
+  fingerprint?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  finishReason?: string;
+  reply?: string;
+  /** True when `parseReading` accepted the reply. */
+  accepted: boolean;
+  /** The call's error, for a call that failed. */
+  error?: string;
+};
+
+function fingerprintOf(metadata: unknown): string | undefined {
+  const value = (metadata as { deepseek?: { systemFingerprint?: unknown } } | undefined)?.deepseek
+    ?.systemFingerprint;
+  return typeof value === "string" ? value : undefined;
+}
+
+function describeError(error: unknown): string {
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  if (APICallError.isInstance(cause)) {
+    return `${cause.name} ${cause.statusCode ?? ""}: ${cause.message}`.trim();
+  }
+  return cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+}
+
 export function deepseekModel(apiKey: string): LanguageModel {
   return createDeepSeek({ apiKey })(MODEL_ID);
 }
@@ -59,15 +95,26 @@ export function failureMessage(error: unknown): string {
 
 /**
  * Reads one receipt photo (upright JPEG). Each receipt is its own request with no history
- * (ADR-006). Throws ReadFailedError with a message for the user.
+ * (ADR-006). Throws ReadFailedError with a message for the user. `onTry` hears about every
+ * call to DeepSeek, failed ones included, before this function returns or throws.
  */
 export async function readReceipt(input: {
   model: LanguageModel;
   system: string;
   photo: Uint8Array;
+  onTry?: (record: ReadTry) => void;
 }): Promise<Reading> {
   for (let attempt = 1; attempt <= TRIES; attempt++) {
+    const started = new Date();
+    const record = (fields: Omit<ReadTry, "try" | "startedAt" | "ms">) =>
+      input.onTry?.({
+        try: attempt,
+        startedAt: started.toISOString(),
+        ms: Date.now() - started.getTime(),
+        ...fields
+      });
     let reply: string;
+    let meta: Omit<ReadTry, "try" | "startedAt" | "ms" | "accepted" | "reply">;
     try {
       const result = await generateText({
         model: input.model,
@@ -91,14 +138,29 @@ export async function readReceipt(input: {
         abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS)
       });
       reply = result.text;
+      meta = {
+        modelId: result.response.modelId,
+        fingerprint: fingerprintOf(result.providerMetadata),
+        inputTokens: result.usage.inputTokens,
+        outputTokens: result.usage.outputTokens,
+        finishReason: result.finishReason
+      };
     } catch (error) {
       if (!NoObjectGeneratedError.isInstance(error)) {
+        record({ accepted: false, error: describeError(error) });
         throw new ReadFailedError(failureMessage(error), { cause: error });
       }
       // The reply was not one clean JSON object; parseReading decides whether it is usable.
       reply = error.text ?? "";
+      meta = {
+        modelId: error.response?.modelId,
+        inputTokens: error.usage?.inputTokens,
+        outputTokens: error.usage?.outputTokens,
+        finishReason: error.finishReason
+      };
     }
     const reading = parseReading(reply);
+    record({ ...meta, reply, accepted: reading !== undefined });
     if (reading) {
       return reading;
     }
